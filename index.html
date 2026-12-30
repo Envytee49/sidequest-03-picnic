@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Presentation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background:#111; color:#fff; font-family:system-ui,sans-serif; height:100vh; height:100dvh;
+         display:flex; flex-direction:column; overflow:hidden; }
+  #stage { flex:1; position:relative; overflow:auto; touch-action:pan-y pinch-zoom; }
+  #page { position:absolute; inset:0; width:100%; height:100%; object-fit:contain;
+          cursor:zoom-in; animation:fade .4s; }
+  #stage.zoom { touch-action:auto; }
+  #stage.zoom #page { width:220%; height:auto; inset:auto; top:0; left:0; cursor:zoom-out; }
+  @keyframes fade { from { opacity:0 } to { opacity:1 } }
+  nav { display:flex; gap:8px; justify-content:center; align-items:center; padding:10px; flex-wrap:wrap; }
+  button { background:#2a2a2a; color:#fff; border:0; border-radius:8px; padding:10px 16px;
+           font-size:15px; cursor:pointer; }
+  button:hover { background:#444; }
+  button[aria-pressed="true"] { background:#c8102e; }
+  #count { min-width:64px; text-align:center; }
+  #bar { height:4px; background:#c8102e; transition:width .3s; }
+  #start { position:fixed; inset:0; background:#111; display:flex; align-items:center;
+           justify-content:center; z-index:10; }
+  #start[hidden] { display:none; }
+  #start button { font-size:20px; padding:16px 32px; background:#c8102e; }
+</style>
+</head>
+<body>
+  <div id="start"><button id="open">&#9654; Open with music</button></div>
+  <div id="bar"></div>
+  <main id="stage"><img id="page" alt=""></main>
+  <nav>
+    <button id="prev" aria-label="Previous page">&#9664;</button>
+    <span id="count"></span>
+    <button id="next" aria-label="Next page">&#9654;</button>
+    <button id="music" aria-pressed="false">Music: off</button>
+    <button id="auto" aria-pressed="false">Auto play</button>
+    <button id="full">Fullscreen</button>
+  </nav>
+  <audio id="audio" src="music.mp3" loop preload="auto"></audio>
+
+<script>
+  // ===== EDIT HERE =====
+  const TOTAL = 10;
+  const SECONDS = 6;   // auto play speed
+  const src = n => `images/p-${String(n-1).padStart(2, '0')}.jpeg`;
+  // =====================
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), page = $('page'), audio = $('audio');
+  let current = 1, timer = null;
+
+  function show(n) {
+    current = (n - 1 + TOTAL) % TOTAL + 1;
+    stage.classList.remove('zoom');
+    page.style.animation = 'none'; page.offsetWidth; page.style.animation = '';
+    page.src = src(current);
+    page.alt = `Page ${current}`;
+    $('count').textContent = `${current} / ${TOTAL}`;
+    $('bar').style.width = `${current / TOTAL * 100}%`;
+    new Image().src = src(current % TOTAL + 1);   // preload the next page
+  }
+
+  function syncMusic() {
+    const on = !audio.paused;
+    $('music').textContent = `Music: ${on ? 'on' : 'off'}`;
+    $('music').setAttribute('aria-pressed', on);
+  }
+  audio.onplay = audio.onpause = syncMusic;
+
+  function setAuto(on) {
+    clearInterval(timer);
+    timer = on ? setInterval(() => show(current + 1), SECONDS * 1000) : null;
+    $('auto').setAttribute('aria-pressed', on);
+  }
+
+  const go = step => { show(current + step); if (timer) setAuto(true); };
+
+  // Browsers only allow sound after a user click
+  $('open').onclick = () => { $('start').hidden = true; audio.volume = 0.4; audio.play().catch(syncMusic); };
+  $('prev').onclick = () => go(-1);
+  $('next').onclick = () => go(1);
+  $('music').onclick = () => audio.paused ? audio.play().catch(syncMusic) : audio.pause();
+  $('auto').onclick = () => setAuto(!timer);
+  $('full').onclick = () => document.fullscreenElement
+    ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  page.onclick = () => stage.classList.toggle('zoom');
+
+  addEventListener('keydown', e => {
+    if (!$('start').hidden) return;
+    if (e.key === 'ArrowRight') go(1);
+    if (e.key === 'ArrowLeft') go(-1);
+  });
+
+  let x = null;
+  stage.addEventListener('touchstart', e => { x = e.touches.length === 1 ? e.touches[0].clientX : null; }, {passive:true});
+  stage.addEventListener('touchend', e => {
+    if (x === null || stage.classList.contains('zoom')) return;
+    const dx = e.changedTouches[0].clientX - x;
+    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+  }, {passive:true});
+
+  show(1);
+</script>
+</body>
+</html>
